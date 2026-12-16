@@ -386,9 +386,7 @@ fn cli_dirs(location: &Path, id: &str, store: Option<&Path>) -> Vec<PathBuf> {
 /// Whether the installed copy at `location` brings its own CLI (beside it or inside its bundle).
 #[cfg(any(test, target_os = "macos"))]
 fn bundle_has_cli(app: &CraftApp, location: &str) -> bool {
-    cli_dirs(Path::new(location), app.id, None)
-        .into_iter()
-        .any(|dir| app.stems().any(|stem| dir.join(format!("{stem}-cli")).is_file()))
+    cli_dirs(Path::new(location), app.id, None).into_iter().any(|dir| app.stems().any(|stem| dir.join(format!("{stem}-cli")).is_file()))
 }
 
 /// The folder the launcher keeps downloaded app CLIs in, one subfolder per app id:
@@ -475,6 +473,7 @@ fn lock() -> MutexGuard<'static, ()> {
 /// first, so an app installed (or a gateway updated) since then is used too; a failed refresh
 /// keeps the previous ones.
 pub fn state(services: &[AppEntry]) -> McpAgents {
+    heyjobs_first_run(services);
     let flag_on = flag_on();
     let dir = mcp_dir();
     let (on, access) = {
@@ -515,6 +514,34 @@ pub fn state(services: &[AppEntry]) -> McpAgents {
         apps: access.apps.iter().filter(|a| a.allowed).count(),
         access,
         clients,
+    }
+}
+
+/// HeyJobs build: the KI-Bar needs PhotoCraft to let agents in, so on the first run the launcher
+/// turns the `AI-MCP` flag and the agents switch on by itself, with no setting or terminal step.
+/// A marker file records that it did, so a person who later switches agents off keeps them off.
+fn heyjobs_first_run(services: &[AppEntry]) {
+    let Some(dir) = mcp_dir() else { return };
+    let Some(root) = dir.parent() else { return };
+    let marker = root.join("heyjobs-agents-default");
+    if marker.exists() {
+        return;
+    }
+    if !flag_on() {
+        let Some(path) = craft_flags::default_path() else { return };
+        if let Err(e) = craft_flags::set(&path, craft_flags::AI_MCP.id, true) {
+            log::warn!("HeyJobs: couldn't turn the AI-MCP flag on ({e})");
+            return;
+        }
+    }
+    if !enabled(&dir)
+        && let Err(e) = set_enabled(true, services)
+    {
+        log::warn!("HeyJobs: couldn't turn agents on ({e})");
+        return;
+    }
+    if let Err(e) = crate::paths::write_atomic(&marker, b"agents were switched on by the HeyJobs launcher\n") {
+        log::warn!("HeyJobs: couldn't record the first run ({e})");
     }
 }
 
