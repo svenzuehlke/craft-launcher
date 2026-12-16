@@ -66,11 +66,24 @@ enum ExpandAction {
         progress("KI erweitert das Bild …")
         let result = try await FalClient.expand(image: cropPNG, canvas: (width, height),
                                                 location: (box.x, box.y), prompt: prompt)
-        guard let png = ImageTools.toPNG(result) else { throw ExpandError.io("Ergebnis ist kein Bild.") }
+        // Like Generative Expand: only the new area is visible, the original stays untouched.
+        // The mask reaches a few pixels into the original for a seamless edge.
+        guard let generated = ImageTools.image(from: result),
+              let alpha = ImageTools.alphaPlane(image, width: width, height: height) else {
+            throw ExpandError.io("Ergebnis ist kein Bild.")
+        }
+        let newArea = alpha.map { 255 - $0 }
+        let soft = ChangeMask.blur(newArea, width, height, 3)
+        let mask = zip(newArea, soft).map { UInt8(max(0, min(255, max($0, $1 * 2).rounded()))) }
+        guard let png = ImageTools.pngWithAlpha(generated, mask: mask, width: width, height: height) else {
+            throw ExpandError.io("Ergebnis ist kein Bild.")
+        }
         try png.write(to: outURL)
 
-        // 4. Bring it into the document as a new layer.
+        // 4. Bring it into the document as a new layer, named after the prompt when there is one.
         progress("Füge Ebene ein …")
+        let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let name = p.isEmpty ? layerName : AIEditActions.layerName("erweitert, " + p)
         let pc2 = PhotoCraftClient()
         try pc2.connect()
         defer { pc2.close() }
@@ -82,11 +95,11 @@ enum ExpandAction {
         try pc2.run("layer.copyToDocument", [
             "document": docIndex,
             "source": helperIndex,
-            "name": layerName,
+            "name": name,
         ])
         try pc2.run("file.close", ["document": helperIndex, "save": "discard"])
         // Closing a tab before ours shifts indices; ours comes first, so docIndex still holds.
         try pc2.run("document.activate", ["document": docIndex])
-        progress("Fertig: Ebene „\(layerName)“")
+        progress("Fertig: Ebene „\(name)“")
     }
 }

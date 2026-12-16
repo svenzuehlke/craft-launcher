@@ -39,7 +39,7 @@ enum FalClient {
 
 
     static let fillModel = "fal-ai/flux-pro/v1/fill"
-    static let editModel = "fal-ai/nano-banana/edit"
+    static let editModel = "fal-ai/nano-banana-pro/edit"
 
     /// FLUX.1 [pro] Fill: regenerates the white part of `mask` in `image` from `prompt`.
     static func fill(image: Data, mask: Data, prompt: String) async throws -> Data {
@@ -53,15 +53,45 @@ enum FalClient {
         return try await firstImage(try await call(model: fillModel, body: body))
     }
 
-    /// Nano Banana: edits the whole `image` as `prompt` describes.
-    static func edit(image: Data, prompt: String) async throws -> Data {
-        let body: [String: Any] = [
+    static let nanoBanana3Model = "google/nano-banana-3/edit"
+
+    /// Nano Banana Pro or Nano Banana 3: edits `image` as `prompt` describes. Nano Banana 3
+    /// also takes `mask` (white = editable, same size as the image).
+    /// The smallest resolution tier at least as large as `longestSide`, so the answer is never
+    /// scaled up (blurry) and never far larger than needed (cost, time). Nano Banana Pro stops
+    /// at 4K, Nano Banana 3 goes up to 8K.
+    static func resolution(forLongestSide side: Int, nanoBanana3: Bool) -> String {
+        if side <= 1024 { return "1K" }
+        if side <= 2048 { return "2K" }
+        if side <= 4096 || !nanoBanana3 { return "4K" }
+        return "8K"
+    }
+
+    static func edit(image: Data, prompt: String, aspectRatio: String, longestSide: Int, mask: Data? = nil,
+                     nanoBanana3: Bool = false) async throws -> Data {
+        var body: [String: Any] = [
             "image_urls": ["data:image/png;base64," + image.base64EncodedString()],
             "prompt": prompt,
             "num_images": 1,
+            "aspect_ratio": aspectRatio,
+            "resolution": resolution(forLongestSide: longestSide, nanoBanana3: nanoBanana3),
             "output_format": "png",
         ]
-        return try await firstImage(try await call(model: editModel, body: body))
+        if nanoBanana3, let mask { body["mask_url"] = "data:image/png;base64," + mask.base64EncodedString() }
+        return try await firstImage(try await call(model: nanoBanana3 ? nanoBanana3Model : editModel, body: body))
+    }
+
+    static let briaEditModel = "bria/fibo-edit-1.5/edit"
+
+    /// Bria Fibo Edit 1.5 (commercial use allowed): follows `instruction`; with `mask`, only
+    /// the white part is regenerated and the answer keeps the image's own size.
+    static func briaEdit(image: Data, mask: Data?, instruction: String) async throws -> Data {
+        var body: [String: Any] = [
+            "image_urls": ["data:image/png;base64," + image.base64EncodedString()],
+            "instruction": instruction,
+        ]
+        if let mask { body["mask_url"] = "data:image/png;base64," + mask.base64EncodedString() }
+        return try await firstImage(try await call(model: briaEditModel, body: body))
     }
 
     private static func firstImage(_ result: [String: Any]) async throws -> Data {

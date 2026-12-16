@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var userHidden = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        WorkFolder.sweep()
         buildPanel()
         buildMenu()
         installEditMenu()
@@ -60,22 +61,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func buildPanel() {
-        panel = BarPanel(contentRect: .zero,
-                         styleMask: [.titled, .nonactivatingPanel, .fullSizeContentView, .utilityWindow],
+        // Borderless and transparent: the bar draws its own rounded PhotoCraft-style panel.
+        panel = BarPanel(contentRect: NSRect(origin: .zero, size: BarView.size),
+                         styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: false)
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
         panel.isMovableByWindowBackground = true
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
-        panel.standardWindowButton(.zoomButton)?.isHidden = true
         let host = NSHostingView(rootView: BarView(model: model, openSettings: { [weak self] in self?.openSettings() }))
         panel.contentView = host
-        panel.setContentSize(host.fittingSize)
-        panel.setFrameAutosaveName("HeyJobsKIBar")
-        if !panel.setFrameUsingName("HeyJobsKIBar"), let screen = NSScreen.main {
+        panel.setFrameAutosaveName("HeyJobsKIBar.v2")
+        let restored = panel.setFrameUsingName("HeyJobsKIBar.v2")
+        // Fixed size: whatever was saved, the bar keeps its own size.
+        panel.setContentSize(BarView.size)
+        if !restored, let screen = NSScreen.main {
             // First start: bottom centre of the screen, like Photoshop's bar under the image.
             let f = screen.visibleFrame
             panel.setFrameOrigin(NSPoint(x: f.midX - panel.frame.width / 2, y: f.minY + 80))

@@ -3,11 +3,17 @@
 Eine schwebende KI-Leiste für PhotoCraft, ähnlich der Kontextleiste in Photoshop.
 Sie erscheint, sobald PhotoCraft im Vordergrund ist, und verschwindet in anderen Apps.
 
-| Button | Modell | Status |
-|---|---|---|
-| Bild erweitern | Bria Fibo Edit 1.5 Expand (fal.ai) | fertig |
-| Markierung ändern | FLUX.1 [pro] Fill (fal.ai) | Version 2 |
-| Bild bearbeiten | Nano Banana (fal.ai) | Version 2 |
+Eine Leiste wie Photoshops Kontextleiste: ein Promptfeld und zwei Buttons.
+
+| Button | Modell | Mit Auswahl | Ohne Auswahl | Prompt |
+|---|---|---|---|---|
+| **Erweitern** | Bria (kommerziell sicher) | Auswahl auf leerer Fläche: Bria Expand; Auswahl auf dem Bild: Bria Fibo Edit füllt sie | leere Flächen der Arbeitsfläche: Bria Expand | optional |
+| **Bearbeiten** | Nano Banana Pro oder 3, Auflösung passend zur Arbeitsfläche (1K–4K, bei 3 bis 8K) | ändert nur die Auswahl (ohne Prompt: Inhalt entfernen) | ganzes Bild | ohne Auswahl nötig |
+
+Jede Ebene heißt nach dem Prompt („KI: …“) und zeigt nur, was sich geändert hat: beim Erweitern
+die neue Fläche, beim Bearbeiten die deutlich geänderten Stellen. Darunter bleibt das Original
+unberührt. Zwischendateien liegen nur während einer Aktion im Austauschordner und werden danach
+gelöscht; beim Start räumt die KI-Bar Reste älter als eine Stunde weg.
 
 ## Einmal einrichten
 
