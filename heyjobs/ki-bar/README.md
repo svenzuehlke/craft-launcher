@@ -13,7 +13,8 @@ Eine Leiste wie Photoshops Kontextleiste: ein Promptfeld und zwei Buttons.
 Jede Ebene heißt nach dem Prompt („KI: …“) und zeigt nur, was sich geändert hat: beim Erweitern
 die neue Fläche, beim Bearbeiten die deutlich geänderten Stellen. Darunter bleibt das Original
 unberührt. Zwischendateien liegen nur während einer Aktion im Austauschordner und werden danach
-gelöscht; beim Start räumt die KI-Bar Reste älter als eine Stunde weg.
+gelöscht. Zusätzlich leert die KI-Bar den Ordner, sobald in PhotoCraft ein Dokument gespeichert oder
+geschlossen wird, räumt alle 10 Minuten Reste älter als eine Stunde weg und hält ihn unter 5 GB.
 
 ## Einmal einrichten
 

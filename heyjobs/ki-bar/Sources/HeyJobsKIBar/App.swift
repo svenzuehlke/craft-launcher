@@ -26,11 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private let model = BarModel()
+    private var watcher: DocumentWatcher?
     /// Set when the user hid the bar with the menu; it then stays hidden until shown again.
     private var userHidden = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
         WorkFolder.sweep()
+        watcher = DocumentWatcher(isBusy: { [weak self] in self?.model.busy ?? false })
         buildPanel()
         buildMenu()
         installEditMenu()
