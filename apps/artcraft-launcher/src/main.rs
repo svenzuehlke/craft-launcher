@@ -9,6 +9,8 @@ mod custom_icons;
 mod frame_log;
 #[cfg(target_os = "macos")]
 mod hiding;
+#[cfg(target_os = "macos")]
+mod ki_bar;
 mod logging;
 mod mock;
 mod motion;
@@ -111,6 +113,9 @@ fn main() -> ExitCode {
     artcraft_launcher_ui_egui::i18n::detect_system_lang_in_background();
     // Detect Discord protocol handler in the background without blocking startup.
     artcraft_launcher_native::process::ensure_discord_detection_started();
+    // HeyJobs: the KI-Bar for PhotoCraft ships inside this launcher and starts with it.
+    #[cfg(target_os = "macos")]
+    ki_bar::start();
 
     let wake: Wake = Arc::new(OnceLock::new());
     // A relaunched Wayland retry waits before claiming the instance port: the process that

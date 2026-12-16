@@ -128,6 +128,44 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$WORK/bin/$PKG" "$APP/Contents/MacOS/$APP_NAME"
 # Beside the launcher, where Settings › AI agents looks for it (agents::locate_gateway).
 cp "$WORK/bin/$GATEWAY_BIN" "$APP/Contents/MacOS/$GATEWAY_BIN"
+# HeyJobs: the KI-Bar (Swift, heyjobs/ki-bar) in Contents/Helpers; the launcher starts it.
+KIBAR_NAME="HeyJobs KI-Bar"
+KIBAR_SRC="$ROOT/heyjobs/ki-bar"
+KIBAR_APP="$APP/Contents/Helpers/$KIBAR_NAME.app"
+echo "==> building $KIBAR_NAME"
+kibar_inputs=()
+for target in "${TARGETS[@]}"; do
+  # Swift names Apple silicon arm64 where Rust says aarch64; one triple per build (no xcbuild).
+  swift_arch="${target%-apple-darwin}"
+  [[ "$swift_arch" == aarch64 ]] && swift_arch=arm64
+  (cd "$KIBAR_SRC" && swift build -c release --triple "$swift_arch-apple-macosx13.0")
+  kibar_inputs+=("$KIBAR_SRC/.build/$swift_arch-apple-macosx/release/HeyJobsKIBar")
+done
+mkdir -p "$KIBAR_APP/Contents/MacOS"
+if [[ ${#kibar_inputs[@]} -gt 1 ]]; then
+  lipo -create -output "$KIBAR_APP/Contents/MacOS/HeyJobsKIBar" "${kibar_inputs[@]}"
+else
+  cp "${kibar_inputs[0]}" "$KIBAR_APP/Contents/MacOS/HeyJobsKIBar"
+fi
+cat >"$KIBAR_APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>$KIBAR_NAME</string>
+  <key>CFBundleDisplayName</key><string>$KIBAR_NAME</string>
+  <key>CFBundleIdentifier</key><string>de.heyjobs.kibar</string>
+  <key>CFBundleExecutable</key><string>HeyJobsKIBar</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$SHORT_VERSION</string>
+  <key>CFBundleVersion</key><string>$SHORT_VERSION</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+plutil -lint "$KIBAR_APP/Contents/Info.plist"
 cp "$ROOT/assets/app-icon/$PKG.icns" "$APP/Contents/Resources/$APP_NAME.icns"
 cp "$ROOT/NOTICE" "$APP/Contents/Resources/"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
@@ -148,6 +186,8 @@ xattr -cr "$APP"
 # Nested code: the craft-ai-mcp gateway (a command-line helper, no entitlements) and the main
 # executable; frameworks/helpers would be signed here too.
 sign --options runtime "$APP/Contents/MacOS/$GATEWAY_BIN"
+sign --options runtime "$KIBAR_APP/Contents/MacOS/HeyJobsKIBar"
+sign --options runtime "$KIBAR_APP"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/$APP_NAME"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
