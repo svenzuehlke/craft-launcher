@@ -15,6 +15,9 @@ use crate::paths::Paths;
 
 pub use craft_update::self_update::{FINISH_FLAG, Install, PRETEND_VAR};
 
+/// This launcher is HeyJobs' build: it never replaces itself with storytold's release.
+pub const HEYJOBS_BUILD: bool = true;
+
 /// The version this launcher counts as (see [`PRETEND_VAR`]).
 pub fn current_version() -> Option<Version> {
     craft_update::self_update::current_version(&craft_update::suite::LAUNCHER, env!("CARGO_PKG_VERSION"))
@@ -100,6 +103,11 @@ pub fn update(
     phase: &mut dyn FnMut(JobPhase),
     last: &dyn Fn() -> Result<(), String>,
 ) -> Result<(), String> {
+    // HeyJobs build: updating from storytold's release would replace this build and its fixes.
+    if HEYJOBS_BUILD {
+        let _ = (install, release, repo, platform, paths, stop, phase, last);
+        return Err("This is the HeyJobs build of the launcher. Get updates from the HeyJobs Creative team, not from ArtCraft's releases.".into());
+    }
     let update_release = to_update_release(release, repo);
     let update_platform = to_update_platform(platform);
     let update_paths = to_update_paths(paths);

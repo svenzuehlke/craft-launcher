@@ -8,6 +8,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod agents;
+pub mod cli_store;
 mod agents_access;
 pub mod ai_connections;
 pub mod ai_models;

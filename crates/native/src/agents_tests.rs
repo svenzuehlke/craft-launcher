@@ -449,3 +449,26 @@ fn ai_agents_are_off_by_default_and_respect_the_flag() {
     let env_re_enables = craft_flags::Flags::from_parts(Some("[flags]\nAI-MCP = false\n"), Some("AI-MCP"));
     assert!(flag_on_in(&env_re_enables), "CRAFT_FLAGS=AI-MCP overrides file opt-out");
 }
+
+/// A macOS install's location is the `.app` bundle: its CLI is inside, in `Contents/MacOS`, and
+/// an app whose bundle carries none uses the CLI the launcher downloaded into the store.
+#[test]
+fn a_macos_bundle_finds_its_cli_inside_or_in_the_store() {
+    let dir = tempfile::tempdir().unwrap();
+    let bundle = dir.path().join("Applications").join("PhotoCraft.app");
+    let macos = bundle.join("Contents").join("MacOS");
+    std::fs::create_dir_all(&macos).unwrap();
+    std::fs::write(macos.join("photocraft-cli"), []).unwrap();
+    let store = dir.path().join("cli");
+    let dirs = cli_dirs(&bundle, "photocraft", Some(&store));
+    let found = dirs.iter().map(|d| d.join("photocraft-cli")).find(|p| p.is_file());
+    assert_eq!(found, Some(macos.join("photocraft-cli")));
+
+    let effect = dir.path().join("Applications").join("EffectCraft.app");
+    std::fs::create_dir_all(effect.join("Contents").join("MacOS")).unwrap();
+    std::fs::create_dir_all(store.join("effectcraft")).unwrap();
+    std::fs::write(store.join("effectcraft").join("effectcraft-cli"), []).unwrap();
+    let dirs = cli_dirs(&effect, "effectcraft", Some(&store));
+    let found = dirs.iter().map(|d| d.join("effectcraft-cli")).find(|p| p.is_file());
+    assert_eq!(found, Some(store.join("effectcraft").join("effectcraft-cli")));
+}

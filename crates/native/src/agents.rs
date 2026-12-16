@@ -241,7 +241,15 @@ pub fn installed_apps(detect: impl Fn(&CraftApp) -> Option<artcraft_launcher_cor
                     crate::process::run_command(info, "flatpak", std::time::Duration::from_secs(3))
                 });
             }
-            native_entry(app, &installed.location)
+            let entry = native_entry(app, &installed.location);
+            // HeyJobs: an app whose bundle carries no CLI gets the one its release publishes.
+            #[cfg(target_os = "macos")]
+            if !bundle_has_cli(app, &installed.location)
+                && let Some(version) = installed.version.as_ref()
+            {
+                crate::cli_store::ensure_in_background(app, version.to_string());
+            }
+            entry
         })
         .collect()
 }
@@ -352,16 +360,41 @@ fn flatpak_consent_args(config: &Path, dir: &Path, inherited_flags: Option<&str>
 /// The `-cli` binary beside a detected main executable, under any name the app has shipped as
 /// (current first), with or without `.exe`.
 fn cli_path_for(location: &str, app: &CraftApp) -> Option<PathBuf> {
-    let dir = Path::new(location).parent()?;
-    for stem in app.stems() {
-        for ext in ["", ".exe"] {
-            let candidate = dir.join(format!("{stem}-cli{ext}"));
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
+    cli_dirs(Path::new(location), app.id, cli_store().as_deref()).into_iter().find_map(|dir| {
+        app.stems().flat_map(|stem| ["", ".exe"].map(|ext| dir.join(format!("{stem}-cli{ext}")))).find(|candidate| candidate.is_file())
+    })
+}
+
+/// Where an app's CLI may be, in order: beside the program (Windows, Linux), inside a macOS
+/// `.app` bundle's `Contents/MacOS` (the location of a macOS install is the bundle itself, whose
+/// parent is `/Applications`), then the CLI the launcher downloaded for an app whose bundle
+/// carries none ([`cli_store`]).
+fn cli_dirs(location: &Path, id: &str, store: Option<&Path>) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(parent) = location.parent() {
+        dirs.push(parent.to_path_buf());
     }
-    None
+    if location.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("app")) {
+        dirs.push(location.join("Contents").join("MacOS"));
+    }
+    if let Some(store) = store {
+        dirs.push(store.join(id));
+    }
+    dirs
+}
+
+/// Whether the installed copy at `location` brings its own CLI (beside it or inside its bundle).
+#[cfg(any(test, target_os = "macos"))]
+fn bundle_has_cli(app: &CraftApp, location: &str) -> bool {
+    cli_dirs(Path::new(location), app.id, None)
+        .into_iter()
+        .any(|dir| app.stems().any(|stem| dir.join(format!("{stem}-cli")).is_file()))
+}
+
+/// The folder the launcher keeps downloaded app CLIs in, one subfolder per app id:
+/// `ArtCraft/cli` beside the app list's `ArtCraft/mcp`.
+pub fn cli_store() -> Option<PathBuf> {
+    Some(mcp_dir()?.parent()?.join("cli"))
 }
 
 /// Names another `craft-ai-mcp` than the one beside the launcher (development, tests).
