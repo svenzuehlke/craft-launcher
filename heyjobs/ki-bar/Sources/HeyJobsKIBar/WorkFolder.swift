@@ -41,11 +41,13 @@ enum WorkFolder {
     }
 }
 
+/// Also switches PhotoCraft's own contextual task bar off once per PhotoCraft launch.
 /// Watches PhotoCraft's open documents: when one is saved (dirty → clean) or closed, the
 /// exchange folder is emptied.
 @MainActor
 final class DocumentWatcher {
     private var last: [String: Bool] = [:]   // document key → dirty
+    private var taskBarHiddenFor: Int32?     // PhotoCraft pid whose own task bar we switched off
     private var timer: Timer?
     private var sweepTimer: Timer?
     private let isBusy: () -> Bool
@@ -61,12 +63,24 @@ final class DocumentWatcher {
     }
 
     private func check() {
-        guard PhotoCraftClient.isAvailable, !isBusy() else { return }
+        guard let conn = PhotoCraftClient.currentConnection(), !isBusy() else { return }
+        // Once per PhotoCraft launch: switch its own task bar off, so only the KI-Bar shows.
+        // Only once, so a user who switches it back on by hand keeps it until the next launch.
+        let hideBar = UserDefaults.standard.object(forKey: "hideNativeTaskBar") as? Bool ?? true
+        let needsHide = hideBar && taskBarHiddenFor != conn.pid
         // The socket round trip runs off the main thread, so the bar never stutters.
         DispatchQueue.global(qos: .utility).async {
             let pc = PhotoCraftClient()
-            guard (try? pc.connect()) != nil, let session = try? pc.run("session.inspect") else { pc.close(); return }
+            guard (try? pc.connect()) != nil else { pc.close(); return }
+            var hidden = false
+            if needsHide { hidden = (try? pc.hideNativeTaskBar()) != nil }
+            guard let session = try? pc.run("session.inspect") else {
+                pc.close()
+                if hidden { Task { @MainActor in self.taskBarHiddenFor = conn.pid } }
+                return
+            }
             pc.close()
+            if hidden { Task { @MainActor in self.taskBarHiddenFor = conn.pid } }
             var now: [String: Bool] = [:]
             for d in (session["documents"] as? [[String: Any]]) ?? [] {
                 let key = (d["path"] as? String) ?? (d["name"] as? String) ?? String(describing: d["index"])

@@ -145,6 +145,14 @@ final class PhotoCraftClient {
         }
     }
 
+    /// Switches PhotoCraft's own contextual task bar off, so the KI-Bar is the only bar.
+    /// Uses the control method `ui.set` (field `panels.context_task_bar`); PhotoCraft keeps the
+    /// choice in its config.toml. Older builds may want the fields wrapped, so both shapes are tried.
+    func hideNativeTaskBar() throws {
+        let fields: [String: Any] = ["panels": ["context_task_bar": false]]
+        do { try request("ui.set", fields) } catch { try request("ui.set", ["fields": fields]) }
+    }
+
     /// Runs an engine command (`engine.execute`).
     @discardableResult
     func run(_ command: String, _ params: [String: Any] = [:]) throws -> [String: Any] {
